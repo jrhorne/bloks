@@ -53,6 +53,13 @@ process.stdin.resume();
   });
   assert.equal(bad.status, 400, "a malformed model id was accepted");
 
+  const cursorId = "grok-4.7[context=256k,reasoning_effort=high,fast=true]";
+  const parameterized = await h.fetch(`/api/bots/${bot.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ modelSelection: { instanceId: "claude", model: cursorId } }),
+  });
+  assert.equal(parameterized.status, 200, "a model id with cursor parameters was refused");
+
   const wanted = "claude-not-in-the-list-9";
   const ok = await h.fetch(`/api/bots/${bot.id}`, {
     method: "PATCH",

@@ -29,7 +29,7 @@ import { CONTEXT_MS, EMPTY_STATE, FRESH_WAIT_MS, Whereabouts, cleanState, crossi
 import { SettingsPages, type SettingsCategory } from "./settings-pages.ts";
 import { openCard, placeOf, say, where } from "./where.ts";
 import { MAX_WHY, PROPOSABLE, proposable, readValue, refusal as proposalRefusal, valueLabel, type ProposalCard, type ProposalState } from "./settings-proposals.ts";
-import { blockers as modelBlockers, changeWords, readModelProposal, type ModelProposalCard, type ModelWorld } from "./model-proposals.ts";
+import { blockers as modelBlockers, changeWords, pickerTakes, readModelProposal, type ModelProposalCard, type ModelWorld } from "./model-proposals.ts";
 import { instructionMessage, parseInstruction, planInstruction } from "./model-instructions.ts";
 import { agentWrote, personsWords, startsChainOver } from "./said-by.ts";
 import { DEVICE_CATEGORIES, noStore, readReport, serveSettingsRead } from "./settings-read-http.ts";
@@ -25352,7 +25352,7 @@ async function agentSettingsRoute(req: IncomingMessage, res: ServerResponse, met
   if (body.modelSelection !== undefined) {
     const pick = body.modelSelection as { instanceId?: unknown; model?: unknown } | null;
     const engine = typeof pick?.instanceId === "string" ? registry.get(pick.instanceId) : undefined;
-    if (!engine || typeof pick?.model !== "string" || pick.model.length > MAX_MODEL_ID_CHARS || !/^[\w.:@/\[\]+-]+$/.test(pick.model)) {
+    if (!engine || typeof pick?.model !== "string" || !pickerTakes(pick.model)) {
       return json(res, 400, { error: "modelSelection must name an engine this workspace has and a model id" });
     }
     // the engine it is on already may stay, a model changed within it;
@@ -27700,16 +27700,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       // A model id can now be typed in by hand (an engine that takes any
       // id), and it ends up as a process argument, so it is a model id
       // and nothing else: an engine this workspace has, and a short name
-      // made of the characters model ids use.
+      // made of the characters model ids use (pickerTakes). Cursor's
+      // catalog puts the parameters in that name.
       if (body.modelSelection !== undefined) {
         const pick = body.modelSelection as { instanceId?: unknown; model?: unknown } | null;
-        if (
-          typeof pick?.instanceId !== "string" ||
-          !registry.get(pick.instanceId) ||
-          typeof pick.model !== "string" ||
-          pick.model.length > MAX_MODEL_ID_CHARS ||
-          !/^[\w.:@/\[\]+-]+$/.test(pick.model)
-        ) {
+        if (typeof pick?.instanceId !== "string" || !registry.get(pick.instanceId) || typeof pick.model !== "string" || !pickerTakes(pick.model)) {
           return json(res, 400, { error: "modelSelection must name an engine this workspace has and a model id" });
         }
         body.modelSelection = oneModel(pick as ModelSelection);
@@ -37499,7 +37494,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
           if (typeof pick?.instanceId !== "string" || typeof pick.model !== "string" || !registry.get(pick.instanceId)) {
             return json(res, 400, { error: "modelSelection must name an engine this workspace has" });
           }
-          if (!pick.model.trim() || pick.model.length > MAX_MODEL_ID_CHARS) {
+          if (!pickerTakes(pick.model)) {
             return json(res, 400, { error: "modelSelection.model must be a model id" });
           }
           next.modelSelection = { instanceId: pick.instanceId, model: pick.model };

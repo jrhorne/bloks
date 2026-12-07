@@ -37,8 +37,12 @@ import { MAX_MODEL_ID_CHARS } from "./limits.ts";
  * the person in the agents' settings rather than one tap. */
 export const MAX_TARGETS = 20;
 
-/** The characters a model id is made of, as the agent's settings hold it. */
-const MODEL_ID = /^[\w.:@/\[\]+-]+$/;
+/** The characters a model id is made of, as the agent's settings hold it.
+ * Cursor names a model and its parameters in one id
+ * (`grok-4.7[context=256k,reasoning_effort=high,fast=true]`), so `=`, `,`
+ * and brackets belong in it. The id is one process argument, so a space
+ * or a shell character is still refused. */
+const MODEL_ID = /^[\w.:@/\[\]+,=-]+$/;
 
 /** An engine as the proposal reads it. */
 export interface EngineView {
@@ -193,7 +197,7 @@ export function readModelProposal(raw: unknown, world: ModelWorld): { ok: true; 
     if (!model || !modelId(model.id)) {
       const offered = [...new Set([engine.default, ...engine.options.map((o) => o.id)].filter(Boolean))];
       errors.push(engine.acceptsAnyId
-        ? `${agent.name}: "${modelAsked.slice(0, 60)}" is not a model id ${engine.name} could run. It takes any model id of up to ${MAX_MODEL_ID_CHARS} letters, digits and . _ : @ / [ ] + -, and lists: ${offered.join(", ") || "none"}`
+        ? `${agent.name}: "${modelAsked.slice(0, 60)}" is not a model id ${engine.name} could run. It takes any model id of up to ${MAX_MODEL_ID_CHARS} letters, digits and . _ : @ / [ ] + - = or a comma, and lists: ${offered.join(", ") || "none"}`
         : `${agent.name}: ${engine.name} has no model "${modelAsked.slice(0, 60)}". It offers: ${offered.join(", ") || "none it lists"}`);
       continue;
     }

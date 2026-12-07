@@ -16,7 +16,7 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { allows, NEVER } from "../server/agent-cli.ts";
-import { blockers, MAX_TARGETS, readModelProposal, type ModelWorld } from "../server/model-proposals.ts";
+import { blockers, MAX_TARGETS, pickerTakes, readModelProposal, type ModelWorld } from "../server/model-proposals.ts";
 import { controlledChain, type ChainTurn } from "./helpers/agent-chain.ts";
 import { waitFor } from "./helpers/turns.ts";
 
@@ -102,6 +102,16 @@ describe("reading a proposal", () => {
     const listed = readModelProposal({ changes: [{ agent: "Ada", engine: "claude", model: "Claude Opus 5" }] }, any);
     assert.ok(listed.ok);
     assert.equal(listed.targets[0]!.to.unlisted, undefined);
+    // Cursor's catalog keeps parameters in the id: grok-4.7[context=256k,...]
+    const cursorId = "grok-4.7[context=256k,reasoning_effort=high,fast=true]";
+    assert.equal(pickerTakes(cursorId), true);
+    const cursor: ModelWorld = {
+      ...any,
+      engines: [...any.engines, { id: "cursor", name: "Cursor", enabled: true, default: cursorId, options: [{ id: cursorId, label: "Grok 4.7" }] }],
+    };
+    const picked = readModelProposal({ changes: [{ agent: "Ada", engine: "cursor", model: cursorId }] }, cursor);
+    assert.ok(picked.ok, JSON.stringify(picked));
+    assert.equal(picked.targets[0]!.to.model, cursorId);
     // the typed id is a model id and nothing else
     for (const bad of ["claude fable", "claude;rm", "x".repeat(201)]) {
       const refused = readModelProposal({ changes: [{ agent: "Ada", engine: "claude", model: bad }] }, any);
